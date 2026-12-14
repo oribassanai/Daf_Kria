@@ -32,6 +32,24 @@ h1,h2{line-height:1.1;margin:0 0 12px}
 .nav button[aria-current=true]{background:var(--ind);color:var(--bg)}
 .stars{display:flex;align-items:center;gap:6px;background:var(--panel);border-radius:999px;padding:6px 14px;font-weight:700}
 .stars svg{width:22px;height:22px}
+.player{display:flex;align-items:center;gap:8px;padding:0 16px 0 6px;min-height:44px}
+.av{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;font-weight:700;font-size:17px;flex:none}
+.modal{position:fixed;inset:0;background:#1a1b48cc;display:grid;place-items:center;padding:16px;z-index:10}
+.mbox{background:var(--panel);border-radius:32px;padding:26px 22px;width:min(640px,100%);max-height:92vh;overflow:auto;text-align:center}
+.mbox h2{font-size:clamp(28px,5vw,40px);margin-bottom:18px}
+.kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.kid{display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:24px;padding:16px 10px;background:var(--bg);color:#1f2060;min-height:150px;justify-content:center;font-size:20px}
+.kid .av{width:64px;height:64px;font-size:30px}
+.kid small{font-size:15px;font-weight:600;display:flex;align-items:center;gap:4px}
+.kid small svg{width:16px;height:16px}
+.kid.on{outline:4px solid var(--acc)}
+.kidrow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.kidrow input{flex:1;border:2px solid var(--line);background:transparent;border-radius:14px;padding:10px 14px;font-size:17px;min-height:46px}
+.kidrow button{border:2px solid var(--line)}
+.addkid{display:flex;gap:8px;margin-bottom:14px}
+.addkid input{flex:1;border:2px solid var(--line);background:transparent;border-radius:14px;padding:10px 14px;font-size:17px;min-height:50px}
+.mfoot{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.mfoot button{border:2px solid var(--line)}
 </style>
 <div class="wrap">
 <header class="top">
@@ -40,9 +58,19 @@ h1,h2{line-height:1.1;margin:0 0 12px}
     <button id="nNew" aria-current="true">דף חדש</button>
     <button id="nLib">הדפים שלי</button>
   </nav>
+  <button class="player" id="player" title="החלפת שחקן"><span class="av" id="pAv"></span><span id="pName"></span></button>
   <div class="stars" title="כוכבים שנאספו"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .7-5.3 4.7 1.6 7L12 17.3 5.7 21l1.6-7L2 9.3l7-.7z" fill="#ff5a5f"/></svg><span id="starCount">0</span></div>
   <div class="stars" id="bonusBadge" title="כוכבי בונוס" hidden><svg viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M12 2l3 6.6 7 .7-5.3 4.7 1.6 7L12 17.3 5.7 21l1.6-7L2 9.3l7-.7z" fill="#ffd23f" stroke="#ff5a5f" stroke-width="1.5"/></svg><span id="bonusCount">0</span></div>
 </header>
+</div>
+<div class="modal" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+  <div class="mbox">
+    <h2 id="pickTitle">מי משחק?</h2>
+    <div class="kids" id="kids"></div>
+    <div id="kidEdit" hidden></div>
+    <form class="addkid" id="addKid"><input id="kidName" maxlength="20" placeholder="שם הילד"><button class="btn-main" type="submit" id="kidAddBtn">הוספה</button></form>
+    <div class="mfoot"><button id="kidManage" type="button">עריכת שמות</button><button id="pickClose" type="button">סגירה</button></div>
+  </div>
 </div>
 
 <style>
@@ -363,11 +391,17 @@ else if(!store.get('kria.samples.v2',false)){for(const s of SAMPLES)if(!sheets.s
 store.set('kria.samples.v2',true);
 sheets=sheets.map(x=>x.sample?(SAMPLES.find(s=>s.id===x.id)||x):x);
 for(const s of sheets){s.kind=s.kind||'words';s.words.forEach((w,k)=>{if(w.l==null)w.l=k})}
-let stars=store.get('kria.stars.v1',0);
+let profiles=store.get('kria.profiles.v1',null);
+if(!Array.isArray(profiles)||!profiles.length)   // first run: keep stars earned before profiles existed
+  profiles=[{id:'p1',name:'',stars:store.get('kria.stars.v1',0),bonus:store.get('kria.bonus.v1',0),c:0}];
+let curId=store.get('kria.cur.v1',profiles[0].id);
+const P=()=>profiles.find(p=>p.id===curId)||profiles[0];
+const saveProfiles=()=>{store.set('kria.profiles.v1',profiles);store.set('kria.cur.v1',P().id)};
+let stars=P().stars||0;
 const saveSheets=()=>store.set('kria.sheets.v1',sheets);
-const setStars=()=>{$('#starCount').textContent=stars;store.set('kria.stars.v1',stars)};
-let bonusStars=store.get('kria.bonus.v1',0);
-const setBonus=()=>{$('#bonusCount').textContent=bonusStars;$('#bonusBadge').hidden=!bonusStars;store.set('kria.bonus.v1',bonusStars)};
+const setStars=()=>{P().stars=stars;$('#starCount').textContent=stars;saveProfiles()};
+let bonusStars=P().bonus||0;
+const setBonus=()=>{P().bonus=bonusStars;$('#bonusCount').textContent=bonusStars;$('#bonusBadge').hidden=!bonusStars;saveProfiles()};
 saveSheets();setStars();setBonus();
 
 /* ---------- matching ---------- */
@@ -714,13 +748,13 @@ function end(){
   $('#bigStar').hidden=true;$('#endStars').hidden=false;$('#full').hidden=true;
   if(G.bonus){
     if(perfect&&!G.finished){G.finished=true;bonusStars++;setBonus()}
-    $('#vEnd h1').textContent=perfect?'כוכב בונוס!':'כמעט!';
+    $('#vEnd h1').textContent=(perfect?'כוכב בונוס':'כמעט')+(P().name?', '+P().name:'')+'!';
     $('#bigStar').hidden=!perfect;$('#endStars').hidden=perfect;
     $('#endStars').textContent='';
     $('#endTxt').textContent=perfect?'קראת את כל "'+G.sheet.name+'" ברצף. איזה אלוף!':'בפעם הבאה קוראים הכול בלי לדלג, ומקבלים את הכוכב הגדול.';
     $('#again').textContent='עוד בונוס';
   }else{
-    $('#vEnd h1').textContent=perfect?'כל הכוכבים!':'כל הכבוד!';
+    $('#vEnd h1').textContent=(perfect?'כל הכוכבים':'כל הכבוד')+(P().name?', '+P().name:'')+'!';
     $('#endStars').textContent=G.done+' כוכבים';
     $('#endTxt').textContent='קראת '+n+' '+unit+' מתוך "'+G.sheet.name+'"';
     $('#again').textContent='עוד פעם';
@@ -805,6 +839,54 @@ $('#bHear').onclick=()=>{
   showHint();
   if(D&&listening)D.stop().catch(()=>{}).finally(go);else go();
 };
+/* ---------- players: each child gets their own stars ---------- */
+const AVC=['#ff5a5f','#2b2d7c','#0f9f9a','#ff8a3d','#8e44ad','#e8a400'];
+const STAR='<svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .7-5.3 4.7 1.6 7L12 17.3 5.7 21l1.6-7L2 9.3l7-.7z" fill="#ff5a5f"/></svg>';
+const initial=p=>(p.name||'?').trim().charAt(0)||'?';
+let editing=false;
+function renderPlayer(){
+  const p=P();
+  $('#pAv').textContent=initial(p);$('#pAv').style.background=AVC[(p.c||0)%AVC.length];
+  $('#pName').textContent=p.name||'מי משחק?';
+  stars=p.stars||0;bonusStars=p.bonus||0;
+  $('#starCount').textContent=stars;$('#bonusCount').textContent=bonusStars;$('#bonusBadge').hidden=!bonusStars;
+}
+function renderPicker(){
+  const named=profiles.filter(p=>p.name);
+  $('#pickTitle').textContent=named.length?'מי משחק?':'איך קוראים לשחקן?';
+  $('#kids').innerHTML=named.map(p=>`<button class="kid${p.id===P().id?' on':''}" data-pick="${esc(p.id)}"><span class="av" style="background:${AVC[(p.c||0)%AVC.length]}">${esc(initial(p))}</span>${esc(p.name)}<small>${STAR}${p.stars||0}${p.bonus?' · בונוס '+p.bonus:''}</small></button>`).join('');
+  $('#kids').hidden=editing||!named.length;
+  $('#kidEdit').hidden=!editing;
+  if(editing)$('#kidEdit').innerHTML=named.map(p=>`<div class="kidrow"><input value="${esc(p.name)}" maxlength="20" data-ren="${esc(p.id)}" aria-label="שם"><button type="button" data-delk="${esc(p.id)}"${named.length<2?' disabled':''}>מחיקה</button></div>`).join('');
+  $('#kidAddBtn').textContent=named.length?'הוספה':'מתחילים';
+  $('#kidName').placeholder=named.length?'הוספת ילד: שם':'שם הילד';
+  $('#kidManage').hidden=!named.length;$('#kidManage').textContent=editing?'סיום עריכה':'עריכת שמות';
+  $('#pickClose').hidden=!P().name;
+}
+function openPicker(){editing=false;renderPicker();$('#picker').hidden=false;setTimeout(()=>{const f=$('#picker .kid.on')||$('#kidName');f&&f.focus()},50)}
+function closePicker(){if(!P().name)return;$('#picker').hidden=true;$('#player').focus()}
+function pick(id){stopMic();curId=id;saveProfiles();renderPlayer();$('#picker').hidden=true}
+$('#player').onclick=openPicker;
+$('#pickClose').onclick=closePicker;
+$('#picker').addEventListener('keydown',e=>{if(e.key==='Escape')closePicker()});
+$('#kids').onclick=e=>{const b=e.target.closest('[data-pick]');if(b)pick(b.dataset.pick)};
+$('#addKid').onsubmit=e=>{
+  e.preventDefault();const name=$('#kidName').value.trim();if(!name){$('#kidName').focus();return}
+  const blank=profiles.find(p=>!p.name);
+  if(blank){blank.name=name;curId=blank.id}
+  else{const p={id:'p'+Date.now().toString(36),name,stars:0,bonus:0,c:profiles.length};profiles.push(p);curId=p.id}
+  $('#kidName').value='';saveProfiles();renderPlayer();$('#picker').hidden=true;
+};
+$('#kidManage').onclick=()=>{editing=!editing;renderPicker()};
+$('#kidEdit').addEventListener('input',e=>{const i=e.target.closest('[data-ren]');if(!i)return;const p=profiles.find(x=>x.id===i.dataset.ren);if(p&&i.value.trim()){p.name=i.value.trim().slice(0,20);saveProfiles();renderPlayer()}});
+$('#kidEdit').addEventListener('click',e=>{
+  const b=e.target.closest('[data-delk]');if(!b)return;
+  if(!b.dataset.sure){b.dataset.sure='1';b.textContent='בטוח? הכוכבים יימחקו';return}
+  profiles=profiles.filter(p=>p.id!==b.dataset.delk);if(!profiles.some(p=>p.id===curId))curId=profiles[0].id;
+  saveProfiles();renderPlayer();renderPicker();
+});
+renderPlayer();
+if(!P().name||profiles.filter(p=>p.name).length>1)openPicker();
 if(!inClaude)show('vLib');
 }
 </script>
